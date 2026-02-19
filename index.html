@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Adventure Capitalist • PERFECT Ultimate Edition</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --accent: #238636;
+    --gold: #f1c40f;
+    --purple: #8b5cf6;
+    --text: #c9d1d9;
+    --gray: #94a3b8;
+  }
+  body {
+    margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:system-ui,Segoe UI,sans-serif; overflow:hidden;
+  }
+  #game { display:flex; height:100vh; }
+  #sidebar {
+    width:420px; background:var(--card); padding:20px; overflow-y:auto;
+    border-right:4px solid #30363d;
+  }
+  #main { flex:1; padding:24px; overflow-y:auto; }
+  .business {
+    background:#21262d; margin:14px 0; border-radius:14px; padding:18px;
+    display:flex; align-items:center; gap:18px; box-shadow:0 8px 25px #0005;
+    transition:all 0.25s; cursor:pointer;
+  }
+  .business:hover { transform:scale(1.03); }
+  .icon { font-size:52px; width:80px; text-align:center; }
+  .info { flex:1; }
+  .name { font-size:19px; font-weight:600; margin-bottom:4px; }
+  .profit { color:#56d364; font-size:15px; font-weight:500; }
+  .owned { font-size:21px; font-weight:bold; color:var(--gold); }
+  .progress-bar { height:6px; background:#30363d; border-radius:3px; margin-top:8px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,#56d364,#238636); width:0%; transition:width 0.4s; }
+  button {
+    width:100%; padding:14px; margin:8px 0;
+    background:linear-gradient(145deg,#238636,#166534);
+    color:white; border:none; border-radius:12px; font-size:16px; font-weight:600;
+    cursor:pointer; transition:all 0.2s;
+  }
+  button:hover { transform:translateY(-2px); }
+  .prestige-btn { background:linear-gradient(145deg,#8b5cf6,#6d28d9); }
+  #cash { font-size:36px; font-weight:800; color:var(--gold); text-align:center; margin:12px 0; text-shadow:0 0 15px #fbbf24; }
+  #angels, #planet, #event, #turn { text-align:center; margin:12px 0; }
+  #event { color:#fbbf24; font-weight:600; font-size:17px; text-shadow:0 0 10px #fbbf24; }
+  .floating {
+    position:absolute; color:var(--gold); font-weight:bold; pointer-events:none;
+    font-size:24px; text-shadow:0 0 12px #000; z-index:1000;
+    animation:floatUp 1.8s forwards;
+  }
+  @keyframes floatUp { 0%{opacity:1;transform:translateY(0)} 100%{opacity:0;transform:translateY(-140px)} }
+  #achievements, #leaderboard, #stats { margin-top:20px; padding:12px; background:#161b22; border-radius:12px; }
+  #leaderboard-list { list-style:none; padding:0; margin:10px 0; }
+  #leaderboard-list li { padding:8px; background:#21262d; margin:6px 0; border-radius:8px; }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <div id="sidebar">
+    <div id="turn">Player 1's Turn</div>
+    <div id="planet">Earth • Planet 1/10</div>
+    <div id="cash">$0</div>
+    <div id="angels">Angels: 0</div>
+    <div id="event"></div>
+    <button onclick="prestigeReset()" class="prestige-btn">Prestige (Reset for Angels)</button>
+    <button onclick="saveGame()">Save Game</button>
+    <button onclick="loadGame()">Load Game</button>
+    <button onclick="openResearch()">🔬 Research Tree</button>
+    <button onclick="openInvestors()">💼 Mega Investors</button>
+    <button onclick="showStats()">📊 Business Stats</button>
+    <button onclick="showLeaderboard()">🏆 Leaderboard</button>
+    <div id="achievements"></div>
+    <div id="leaderboard">
+      <h3 style="margin:16px 0 8px;">Local Leaderboard</h3>
+      <ul id="leaderboard-list"></ul>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="businesses"></div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div id="researchModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:200;align-items:center;justify-content:center;">
+  <div style="background:#161b22;width:90%;max-width:900px;border-radius:16px;padding:24px;max-height:90vh;overflow-y:auto;">
+    <h2 style="text-align:center;margin-bottom:20px;">Research Tree</h2>
+    <div id="researchItems"></div>
+    <button onclick="document.getElementById('researchModal').style.display='none'" style="margin-top:20px;width:100%;padding:14px;background:#ef4444;">Close</button>
+  </div>
+</div>
+
+<div id="investorsModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:200;align-items:center;justify-content:center;">
+  <div style="background:#161b22;width:90%;max-width:800px;border-radius:16px;padding:24px;">
+    <h2 style="text-align:center;margin-bottom:20px;">Mega Investors</h2>
+    <div id="investorList"></div>
+    <button onclick="document.getElementById('investorsModal').style.display='none'" style="margin-top:20px;width:100%;padding:14px;background:#ef4444;">Close</button>
+  </div>
+</div>
+
+<div id="statsModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:200;align-items:center;justify-content:center;">
+  <div style="background:#161b22;width:90%;max-width:900px;border-radius:16px;padding:24px;max-height:90vh;overflow-y:auto;">
+    <h2 style="text-align:center;margin-bottom:20px;">Business Stats</h2>
+    <div id="statsContent"></div>
+    <button onclick="document.getElementById('statsModal').style.display='none'" style="margin-top:20px;width:100%;padding:14px;background:#ef4444;">Close</button>
+  </div>
+</div>
+
+<script>
+// ==================== ADVENTURE CAPITALIST - PERFECT SINGLE-FILE ====================
+
+let cash = 25;
+let lifetimeCash = 25;
+let angels = 0;
+let prestigeMultiplier = 1;
+let lastSaveTime = Date.now();
+let achievements = new Set();
+let planetLevel = 1;
+let currentPlanet = "Earth";
+let eventActive = null;
+let eventEndTime = 0;
+let leaderboard = JSON.parse(localStorage.getItem('advCapLeaderboard')) || [];
+
+const planets = [
+  {name:"Earth", mult:1, unlock:1e6},
+  {name:"Moon", mult:2, unlock:1e9},
+  {name:"Mars", mult:4, unlock:1e12},
+  {name:"Venus", mult:8, unlock:1e15},
+  {name:"Jupiter", mult:16, unlock:1e18},
+  {name:"Saturn", mult:32, unlock:1e21},
+  {name:"Uranus", mult:64, unlock:1e24},
+  {name:"Neptune", mult:128, unlock:1e27},
+  {name:"Pluto", mult:256, unlock:1e30},
+  {name:"Andromeda", mult:512, unlock:1e33}
+];
+
+const businesses = [
+  {id:0, name:"Lemonade Stand", baseCost:4, profit:1, count:0, manager:false, icon:"🍋", managerCost:50, totalProfit:0},
+  {id:1, name:"Newspaper Delivery", baseCost:60, profit:6, count:0, manager:false, icon:"📰", managerCost:500, totalProfit:0},
+  {id:2, name:"Car Wash", baseCost:720, profit:48, count:0, manager:false, icon:"🚗", managerCost:5000, totalProfit:0},
+  {id:3, name:"Pizza Delivery", baseCost:8640, profit:576, count:0, manager:false, icon:"🍕", managerCost:50000, totalProfit:0},
+  {id:4, name:"Donut Shop", baseCost:103680, profit:6912, count:0, manager:false, icon:"🍩", managerCost:500000, totalProfit:0},
+  {id:5, name:"Coffee Shop", baseCost:1244160, profit:82944, count:0, manager:false, icon:"☕", managerCost:5e6, totalProfit:0},
+  {id:6, name:"Ice Cream Truck", baseCost:14929920, profit:995328, count:0, manager:false, icon:"🍦", managerCost:5e7, totalProfit:0},
+  {id:7, name:"Sushi Restaurant", baseCost:179159040, profit:11943936, count:0, manager:false, icon:"🍣", managerCost:5e8, totalProfit:0},
+  {id:8, name:"Bank", baseCost:2149908480, profit:143327232, count:0, manager:false, icon:"🏦", managerCost:5e9, totalProfit:0},
+  {id:9, name:"TV Station", baseCost:25798901760, profit:1720000000, count:0, manager:false, icon:"📺", managerCost:5e10, totalProfit:0},
+  {id:10,name:"Oil Company", baseCost:309586821120, profit:20640000000, count:0, manager:false, icon:"🛢️", managerCost:5e11, totalProfit:0},
+  {id:11,name:"Lemon Company", baseCost:3715041853440, profit:247680000000, count:0, manager:false, icon:"🍋", managerCost:5e12, totalProfit:0},
+  {id:12,name:"Moon Tourism", baseCost:44580502241280, profit:2972160000000, count:0, manager:false, icon:"🌕", managerCost:5e13, totalProfit:0}
+];
+
+const researchTree = [
+  {id:"profit1", name:"Profit Boost I", cost:1e6, effect:()=>{prestigeMultiplier += 0.2}, desc:"+20% profit"},
+  {id:"profit2", name:"Profit Boost II", cost:5e7, effect:()=>{prestigeMultiplier += 0.3}, desc:"+30% profit"},
+  {id:"cost1", name:"Cost Reduction I", cost:2e7, effect:()=>{}, desc:"-15% business cost"},
+  {id:"manager1", name:"Manager Efficiency", cost:1e8, effect:()=>{}, desc:"Managers +25% profit"},
+  {id:"angel1", name:"Angel Power I", cost:10, effect:()=>{prestigeMultiplier += 0.5}, desc:"+50% angel multiplier"},
+  {id:"mega", name:"Mega Bucks", cost:5e9, effect:()=>{achievements.add('mega')}, desc:"All profits ×2"},
+  {id:"offline", name:"Offline Boost", cost:2e8, effect:()=>{}, desc:"1.5× offline earnings"},
+  {id:"click", name:"Click Power", cost:1e10, effect:()=>{}, desc:"Clicking gives 3× profit"},
+  {id:"planet", name:"Planet Unlock", cost:50, effect:()=>{planetLevel = Math.min(planetLevel+1, planets.length)}, desc:"Unlock next planet"},
+  {id:"angel2", name:"Angel Power II", cost:100, effect:()=>{prestigeMultiplier += 1.0}, desc:"+100% angel multiplier"},
+  {id:"cashcow", name:"Cash Cow Event", cost:1e11, effect:()=>{eventActive='cashCow';eventEndTime=gameTime+120}, desc:"Triggers Cash Cow ×3 for 2 min"},
+  {id:"investor", name:"Investor Boost", cost:200, effect:()=>{prestigeMultiplier += 1.5}, desc:"+150% angel multiplier"}
+];
+
+const investors = [
+  {id:"m1", name:"Mr. Moneybags", cost:5, effect:()=>{prestigeMultiplier += 0.4}, desc:"+40% global profit"},
+  {id:"m2", name:"Queen of Cash", cost:15, effect:()=>{}, desc:"2× offline earnings"},
+  {id:"m3", name:"Galactic Tycoon", cost:40, effect:()=>{planetLevel = Math.min(planetLevel+1, planets.length)}, desc:"Instant next planet"},
+  {id:"m4", name:"Angel Lord", cost:80, effect:()=>{prestigeMultiplier += 2.0}, desc:"+200% angel multiplier"},
+  {id:"m5", name:"Mega Mogul", cost:200, effect:()=>{achievements.add('investor5')}, desc:"Unlocks 5× profit boost"}
+];
+
+const achievementsList = [
+  {id:"first_buy", name:"First Purchase", desc:"Buy your first business", unlocked:false},
+  {id:"mega", name:"Mega Bucks", desc:"Own 25 of any business", unlocked:false},
+  {id:"first_manager", name:"First Manager", desc:"Hire your first manager", unlocked:false},
+  {id:"first_prestige", name:"Prestige I", desc:"Prestige once", unlocked:false},
+  {id:"planet1", name:"Lunar Leap", desc:"Reach the Moon", unlocked:false},
+  {id:"planet2", name:"Martian Millionaire", desc:"Reach Mars", unlocked:false},
+  {id:"angel100", name:"Angel Investor", desc:"Reach 100 Angels", unlocked:false},
+  {id:"cash1b", name:"Billionaire", desc:"Earn $1,000,000,000", unlocked:false},
+  {id:"cash1t", name:"Trillionaire", desc:"Earn $1,000,000,000,000", unlocked:false},
+  {id:"all_managers", name:"Manager Empire", desc:"Hire managers for all businesses", unlocked:false},
+  {id:"max_planet", name:"Cosmic Capitalist", desc:"Reach Andromeda", unlocked:false},
+  {id:"research10", name:"Research Master", desc:"Buy 10 research upgrades", unlocked:false},
+  {id:"investor5", name:"Investor King", desc:"Hire 5 Mega Investors", unlocked:false},
+  {id:"offline1h", name:"Offline Mogul", desc:"Earn $1M offline", unlocked:false},
+  {id:"event10", name:"Event Master", desc:"Trigger 10 events", unlocked:false}
+];
+
+function getCost(b) {
+  return Math.floor(b.baseCost * Math.pow(1.15, b.count) * planets[planetLevel-1].mult);
+}
+
+function getProfit(b) {
+  let p = b.profit * b.count * prestigeMultiplier * planets[planetLevel-1].mult;
+  if (achievements.has('mega')) p *= 2;
+  if (eventActive === 'cashCow') p *= 3;
+  return p;
+}
+
+function updateUI() {
+  document.getElementById('cash').textContent = '$' + Math.floor(cash).toLocaleString();
+  document.getElementById('angels').textContent = `Angels: ${angels} (×${prestigeMultiplier.toFixed(2)})`;
+  document.getElementById('planet').textContent = `${currentPlanet} • Planet ${planetLevel}/${planets.length}`;
+
+  const container = document.getElementById('businesses');
+  container.innerHTML = '';
+
+  businesses.forEach((b,i) => {
+    const cost = getCost(b);
+    const profit = getProfit(b);
+    const div = document.createElement('div');
+    div.className = 'business';
+    div.innerHTML = `
+      <div class="icon">${b.icon}</div>
+      <div class="info">
+        <div class="name">${b.name}</div>
+        <div class="profit">$${Math.floor(profit).toLocaleString()} / sec</div>
+        <div style="color:#94a3b8">Owned: ${b.count}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100,(b.count/30)*100)}%"></div></div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:22px;color:var(--gold)">$${cost.toLocaleString()}</div>
+        <button onclick="buyBusiness(${i});event.stopPropagation()" ${cash>=cost?'':'disabled'}>Buy</button>
+        ${!b.manager ? `<button onclick="hireManager(${i});event.stopPropagation()" style="background:var(--purple);margin-top:6px;">Hire Manager</button>` : '<div style="color:#56d364;margin-top:8px;">Manager ✓</div>'}
+      </div>
+    `;
+    div.onclick = () => collectBusiness(i);
+    container.appendChild(div);
+  });
+
+  // Achievements
+  const achDiv = document.getElementById('achievements');
+  achDiv.innerHTML = '<div style="font-weight:bold;margin-bottom:8px;">Achievements</div>';
+  if (achievements.size === 0) achDiv.innerHTML += '<div style="color:#94a3b8">None yet...</div>';
+  else achDiv.innerHTML += Array.from(achievements).join(', ');
+
+  // Leaderboard
+  updateLeaderboard();
+}
+
+// Buy
+function buyBusiness(i) {
+  const b = businesses[i];
+  const cost = getCost(b);
+  if (cash >= cost) {
+    cash -= cost;
+    lifetimeCash += cost;
+    b.count++;
+    b.totalProfit += getProfit(b);
+    updateUI();
+  }
+}
+
+// Hire Manager
+function hireManager(i) {
+  const b = businesses[i];
+  if (b.manager) return;
+  if (cash < b.managerCost) return alert("Not enough cash!");
+  cash -= b.managerCost;
+  b.manager = true;
+  updateUI();
+}
+
+// Collect
+function collectBusiness(i) {
+  const b = businesses[i];
+  if (b.count > 0) {
+    const profit = getProfit(b) * 0.12;
+    cash += profit;
+    b.totalProfit += profit;
+    lifetimeCash += profit;
+    createFloatingText(`+$${Math.floor(profit).toLocaleString()}`, event.clientX, event.clientY - 30);
+    updateUI();
+  }
+}
+
+function createFloatingText(text, x, y) {
+  const el = document.createElement('div');
+  el.className = 'floating';
+  el.textContent = text;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1800);
+}
+
+// Prestige
+function prestigeReset() {
+  if (cash < 1e6) return alert("Need $1,000,000+ to prestige!");
+  if (!confirm("Prestige? Lose all progress but gain powerful Angels!")) return;
+
+  const newAngels = Math.floor(Math.pow(cash / 1e6, 0.72));
+  angels += newAngels;
+  prestigeMultiplier = 1 + angels * 0.15;
+
+  cash = 25;
+  lifetimeCash = 25;
+  businesses.forEach(b => { b.count = 0; b.manager = false; b.totalProfit = 0; });
+  achievements.clear();
+
+  updateUI();
+  alert(`Prestige Complete!\nEarned ${newAngels} Angels!`);
+}
+
+// Offline earnings
+window.addEventListener('beforeunload', () => {
+  localStorage.setItem('lastSaveTime', Date.now());
+});
+
+function calculateOffline() {
+  const last = parseInt(localStorage.getItem('lastSaveTime') || Date.now());
+  const secs = (Date.now() - last) / 1000;
+  if (secs > 10) {
+    let total = 0;
+    businesses.forEach(b => {
+      if (b.manager) total += getProfit(b);
+    });
+    const earned = Math.floor(total * secs * 0.65);
+    cash += earned;
+    lifetimeCash += earned;
+    alert(`Welcome back!\nEarned $${earned.toLocaleString()} while away!`);
+  }
+}
+
+// Leaderboard
+function updateLeaderboard() {
+  leaderboard.push({name:"You", score:Math.floor(lifetimeCash), date:new Date().toLocaleDateString()});
+  leaderboard.sort((a,b)=>b.score - a.score);
+  leaderboard = leaderboard.slice(0,10);
+  localStorage.setItem('advCapLeaderboard', JSON.stringify(leaderboard));
+
+  const list = document.getElementById('leaderboard-list') || document.createElement('ul');
+  list.id = 'leaderboard-list';
+  list.innerHTML = '';
+  leaderboard.forEach((entry,i) => {
+    const li = document.createElement('li');
+    li.textContent = `#${i+1} ${entry.name} - $${entry.score.toLocaleString()} (${entry.date})`;
+    list.appendChild(li);
+  });
+}
+
+// Stats Modal
+function showStats() {
+  const modal = document.getElementById('statsModal') || document.createElement('div');
+  modal.id = 'statsModal';
+  modal.style.display = 'flex';
+  const content = document.getElementById('statsContent') || document.createElement('div');
+  content.id = 'statsContent';
+  content.innerHTML = '';
+
+  businesses.forEach(b => {
+    const payback = b.count > 0 ? (getCost(b) / getProfit(b)).toFixed(1) : "N/A";
+    const div = document.createElement('div');
+    div.style.background = '#21262d';
+    div.style.padding = '12px';
+    div.style.borderRadius = '10px';
+    div.style.margin = '8px 0';
+    div.innerHTML = `
+      <strong>${b.name}</strong><br>
+      Owned: ${b.count}<br>
+      Lifetime Profit: $${Math.floor(b.totalProfit || 0).toLocaleString()}<br>
+      Payback Time: ${payback} seconds<br>
+      Current Profit/sec: $${Math.floor(getProfit(b)).toLocaleString()}
+    `;
+    content.appendChild(div);
+  });
+
+  modal.innerHTML = `
+    <div style="background:#161b22;width:90%;max-width:900px;border-radius:16px;padding:24px;max-height:90vh;overflow-y:auto;">
+      <h2 style="text-align:center;margin-bottom:20px;">Business Stats</h2>
+      ${content.outerHTML}
+      <button onclick="document.getElementById('statsModal').style.display='none'" style="margin-top:20px;width:100%;padding:14px;background:#ef4444;">Close</button>
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
+// Save / Load
+function saveGame() {
+  const save = {
+    cash, lifetimeCash, angels, prestigeMultiplier,
+    businesses: businesses.map(b => ({...b})),
+    achievements: Array.from(achievements),
+    planetLevel, lastSaveTime: Date.now()
+  };
+  localStorage.setItem('advCapitalistPerfect', JSON.stringify(save));
+  alert("Game Saved! 💰");
+}
+
+function loadGame() {
+  const data = localStorage.getItem('advCapitalistPerfect');
+  if (!data) return alert("No save found");
+  const s = JSON.parse(data);
+  cash = s.cash || 25;
+  lifetimeCash = s.lifetimeCash || 25;
+  angels = s.angels || 0;
+  prestigeMultiplier = s.prestigeMultiplier || 1;
+  businesses.forEach((b,i) => {
+    if (s.businesses[i]) {
+      b.count = s.businesses[i].count || 0;
+      b.manager = s.businesses[i].manager || false;
+      b.totalProfit = s.businesses[i].totalProfit || 0;
+    }
+  });
+  achievements = new Set(s.achievements || []);
+  planetLevel = s.planetLevel || 1;
+  currentPlanet = planets[planetLevel-1].name;
+  updateUI();
+  alert("Game Loaded! Welcome back!");
+}
+
+// Auto income + auto-save
+setInterval(() => {
+  let total = 0;
+  businesses.forEach(b => {
+    if (b.manager) total += getProfit(b);
+  });
+  cash += total / 10;
+  lifetimeCash += total / 10;
+  updateUI();
+}, 100);
+
+setInterval(saveGame, 30000);
+
+// Init
+calculateOffline();
+updateUI();
+</script>
+</body>
+</html>
